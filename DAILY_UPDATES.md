@@ -60,3 +60,21 @@ Implemented token embeddings from scratch.
 - Created a `DemoTransformer` model that stacks multiple TransformerBlocks to form a complete mini Transformer architecture.
 - Added utility functions (`check_components`, `check_block`, `check_model`) to verify the flow of data through each component.
 
+
+## 2026-11-14 - `gpt2-raw-tensors/gpt2-raw.py`
+- Deleted the `gpt2-raw.py` file, as it was replaced by a more structured approach using `DemoTransformer`.
+- Understood that `DemoTransformer` provides a modular and scalable structure for experimenting with GPT-2's mechanics.
+- **Review:** Realised that while `LayerNorm` handles normalization during training by adjusting parameters to reduce loss, the specifics of this process were not fully covered in the Q&A.
+
+## 2026-11-14 - `scripts/playground.py`
+- Added a `generate()` function for greedy sampling and temperature sampling.
+- Explored that during greedy sampling, the token with the highest logit is chosen as the next token.
+- Realised that temperature sampling introduces more randomness by scaling the logits before selecting the next token.
+
+## 2026-11-14 - `experiments/README.md`
+- Created a new `README.md` file for experiments, detailing one folder per question and how to structure each experiment.
+- Covered the importance of freezing finished experiments in separate folders.
+
+## 2026-11-14 - `experiments/001_logit-lens-eiffel-tower/run.py`
+- Implemented functions to visualize top tokens, heatmap, and table for the logit lens experiment.
+- Explored how these visualizations can help in understanding which layers start predicting specific words.
