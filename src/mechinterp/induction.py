@@ -121,5 +121,44 @@ def direct_logit_attribution(
     return embed_contrib, pos_contrib, t.stack(head_contrb, dim=-2)
         
 
-    
-    
+# –– 4. Mechanism (weights only) ––––––––––––––––––––––––––––––––––––––––––
+@t.no_grad()
+def positional_qk_pattern(
+        model: HookedTransformer | TransformerBridge,
+        layer: int, 
+        head: int, 
+        n_pos: int = 50,
+) -> Float[Tensor, "n_pos n_pos"]:
+        """Softmaxed, causally masked W_pos · W_Q · W_Kᵀ · W_posᵀ for one head.
+       Shape (n_pos, n_pos): row = query position, column = key position."""
+        W_pos = model.W_pos[:n_pos]
+        W_Q = model.W_Q[layer, head]
+        W_K = model.W_K[layer, head]
+        scores = einops.einsum(W_pos, W_Q, W_K, W_pos, "q_pos, m1, m1 h, m2 h, k_pos m2 -> q_pos k_pos")
+        scores = scores / model.cfg.d_head**0.5
+        mask = t.triu(t.ones_like(scores, dtype=t.bool), diagonal=1)
+        scores = scores.masked_fill(mask, float("-inf"))
+        pattern = scores.softmax(dim=-1)
+        return pattern
+
+@t.no_grad()
+def ov_copying_topk(
+    model: HookedTransformer | TransformerBridge,
+    layer: int, 
+    head: int, 
+    ks: tuple[int, ...] = (1, 5, 10),
+    n_samples: int = 1000,
+    seed: int = 0,
+) -> dict[int, float]:
+        """Fraction of sampled tokens whose own token is in the top-k of the head's full OV circuit.
+       Returns {k: fraction}, e.g. {1: 0.78, 5: 0.87, 10: 0.89}."""
+        gen = t.Generator().manual_seed(seed)
+        idx = t.randint(0, model.cfg.d_vocab, (n_samples,), dtype=t.int64, generator=gen)
+        idx = idx.to(model.cfg.device)
+        we_sample = model.W_E[idx]
+        M_sample = einops.einsum(we_sample, model.W_V[layer,head], model.W_O[layer,head], model.W_U, "vocab_in model_in, model_in d_head, d_head model_out, model_out vocab_out -> vocab_in vocab_out")
+        scores = {}
+        for k in ks:
+             in_topk = (M_sample.topk(k, dim=-1).indices == idx.unsqueeze(-1).any(dim=-1))
+             scores[k] = in_topk.float().mean().item()
+        return scores
